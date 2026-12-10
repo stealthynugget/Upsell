@@ -1,0 +1,4 @@
+offer_id,from_tech,offer_name,uplift_mrr_gbp,margin_pct,one_off_cost_gbp
+FTTP_SPEED_UP,FTTP,FTTP speed-tier upgrade,8.0,0.7,0.0
+FWA_DATA_UP,FWA,FWA data/speed plan upgrade,6.0,0.6,0.0
+FWA_TO_FTTP,FWA,FWA to FTTP migration,10.0,0.55,150.0

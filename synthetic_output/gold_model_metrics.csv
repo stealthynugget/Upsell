@@ -1,0 +1,4 @@
+model,split,metric,value,chosen_uplift_learner
+Propensity,campaign,roc_auc_treated,0.5953,
+Uplift,campaign,lift_pp_top_half,4.354,synthetic
+Uplift,campaign,lift_pp_bottom_half,2.119,synthetic

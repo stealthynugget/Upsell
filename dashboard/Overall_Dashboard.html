@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upsell programme – FTTP &amp; FWA (synthetic)</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff;
+    --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+    --assume: rgba(11,11,11,0.05);
+    --good-text: #006c10;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+      --assume: rgba(255,255,255,0.06);
+      --good-text: #53c556;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    min-height: 100vh; background: var(--page); color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 28px clamp(16px, 4vw, 48px) 48px;
+  }
+  header { max-width: 1180px; margin: 0 auto 20px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--text-secondary); margin: 0; }
+  .banner {
+    margin-top: 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-1); color: var(--text-secondary); font-size: 13px;
+  }
+  .banner strong { color: var(--text-primary); }
+  main { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; min-width: 0;
+  }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+  .card .caption { color: var(--text-secondary); font-size: 13px; margin: 0 0 12px; }
+  .kpis { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 16px; }
+  .kpi .label { color: var(--text-secondary); font-size: 13px; }
+  .kpi .value { font-size: 32px; font-weight: 600; margin: 6px 0 4px; line-height: 1.1; }
+  .kpi.hero .value { font-size: 48px; }
+  .kpi .note { color: var(--text-secondary); font-size: 12.5px; }
+  .kpi .note b { color: var(--text-primary); font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .kpis, .grid2 { grid-template-columns: 1fr; } }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key-line { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+  .key-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .key-assume { width: 12px; height: 12px; border-radius: 2px; background: var(--assume); border: 1px solid var(--border); display: inline-block; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font: 11.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  svg .lbl { fill: var(--text-primary); font-weight: 600; }
+  .tip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    min-width: 160px;
+  }
+  .tip .t { font-weight: 600; margin-bottom: 4px; }
+  .tip .r { display: flex; justify-content: space-between; gap: 14px; color: var(--text-secondary); }
+  .tip .r b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .segbar { display: flex; gap: 2px; height: 28px; margin: 6px 0 10px; }
+  .segbar div {
+    border-radius: 4px; color: #fff; font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; padding-left: 8px; white-space: nowrap; min-width: 0;
+  }
+  .segbar div.dark-ink { color: #0b0b0b; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.assume td { color: var(--text-secondary); }
+  .scroll { overflow-x: auto; }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 10px; }
+  ul.notes { margin: 6px 0 0; padding-left: 18px; color: var(--text-secondary); }
+  ul.notes li { margin: 4px 0; }
+  ul.notes b { color: var(--text-primary); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>Upsell programme: FTTP &amp; FWA</h1>
+    <p class="sub" id="sub"></p>
+    <div class="banner"><strong>Synthetic data.</strong> Every figure on this page is generated by
+      <code>generate_synthetic_upsell.py</code> to mimic the real tables. November 2026 is an assumed cycle and is shaded on the charts.</div>
+  </header>
+
+  <main>
+    <section class="kpis" id="kpis"></section>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>Monthly conversion: contacted vs. not contacted</h2>
+        <p class="caption">Share of each group that upgraded within 30 days. "Not contacted" is a random 10% holdout from the same target list.</p>
+        <div class="legend">
+          <span><i class="key-line" style="background:var(--series-1)"></i>Contacted</span>
+          <span><i class="key-line" style="background:var(--series-2)"></i>Not contacted (holdout)</span>
+          <span><i class="key-assume"></i>Assumed cycle</span>
+        </div>
+        <div id="rateChart"></div>
+      </section>
+
+      <section class="card">
+        <h2>Extra upgrades caused by the campaign, by month</h2>
+        <p class="caption">(Contacted rate − holdout rate) × customers contacted.</p>
+        <div class="legend"><span><i class="key-assume"></i>Assumed cycle</span></div>
+        <div id="incrChart"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Next cycle decision for every eligible customer</h2>
+      <p class="caption" id="decCaption"></p>
+      <div class="segbar" id="segbar" role="img"></div>
+      <div class="legend" id="segLegend"></div>
+    </section>
+
+    <section class="card">
+      <h2>Results by offer</h2>
+      <p class="caption">All waves from November 2025 to November 2026.</p>
+      <div class="scroll"><table id="offerTable"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Monthly detail</h2>
+      <p class="caption">The table behind the two charts above.</p>
+      <div class="scroll"><table id="monthTable"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>How to read this</h2>
+      <ul class="notes" id="notes"></ul>
+    </section>
+  </main>
+  <div class="tip" id="tip"></div>
+</div>
+
+<script>
+// Generated by generate_synthetic_upsell.py - synthetic data, do not edit.
+window.UPSELL_DATA = {
+ "generated_for": "Upsell dashboard (synthetic data)",
+ "snapshot_date": "2026-12-01",
+ "period": "2025-11 to 2026-10",
+ "customers": 48584,
+ "kpis": {
+  "incremental_upsells": 1686,
+  "incremental_mrr_gbp": 12446.98,
+  "treated": 52307,
+  "conv_treated": 3053,
+  "holdout": 5814,
+  "conv_holdout": 152,
+  "rate_treated": 0.05836694897432466,
+  "rate_holdout": 0.026143790849673203,
+  "ready_to_contact": 27450,
+  "scored": 38850
+ },
+ "actions": {
+  "send offer": 27450,
+  "no action: not worth contacting": 3752,
+  "suppress: no consent": 7114,
+  "suppress: recent complaints": 534
+ },
+ "monthly": [
+  {
+   "cycle_month": "2025-11",
+   "wave_id": "W01",
+   "active_customers_with_offer": 38072,
+   "suppressed_no_consent": 6106,
+   "suppressed_recent_complaint": 539,
+   "resting_cooldown": 0,
+   "not_worth_contacting": 3556,
+   "contactable_customers": 27871,
+   "capacity": 4315,
+   "contacted": 3883,
+   "holdout": 432,
+   "predicted_upsells": 332.9,
+   "actual_upsells": 340,
+   "success_rate": 0.0876,
+   "holdout_rate": 0.0301,
+   "expected_incremental_upsells": 204.1,
+   "incremental_upsells": 223.2,
+   "incremental_mrr_gbp": 1676.25,
+   "missed_incremental_upsells_est": 598.1,
+   "not_reached": 23556,
+   "opt_outs": 71,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2025-12",
+   "wave_id": "W02",
+   "active_customers_with_offer": 38146,
+   "suppressed_no_consent": 6182,
+   "suppressed_recent_complaint": 552,
+   "resting_cooldown": 4142,
+   "not_worth_contacting": 3543,
+   "contactable_customers": 23727,
+   "capacity": 4819,
+   "contacted": 4337,
+   "holdout": 482,
+   "predicted_upsells": 280.0,
+   "actual_upsells": 266,
+   "success_rate": 0.0613,
+   "holdout_rate": 0.0166,
+   "expected_incremental_upsells": 163.6,
+   "incremental_upsells": 194.0,
+   "incremental_mrr_gbp": 1420.84,
+   "missed_incremental_upsells_est": 422.0,
+   "not_reached": 18908,
+   "opt_outs": 68,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-01",
+   "wave_id": "W03",
+   "active_customers_with_offer": 38126,
+   "suppressed_no_consent": 6250,
+   "suppressed_recent_complaint": 550,
+   "resting_cooldown": 8709,
+   "not_worth_contacting": 3538,
+   "contactable_customers": 19079,
+   "capacity": 4606,
+   "contacted": 4145,
+   "holdout": 461,
+   "predicted_upsells": 236.7,
+   "actual_upsells": 221,
+   "success_rate": 0.0533,
+   "holdout_rate": 0.0304,
+   "expected_incremental_upsells": 129.6,
+   "incremental_upsells": 95.1,
+   "incremental_mrr_gbp": 696.41,
+   "missed_incremental_upsells_est": 286.6,
+   "not_reached": 14473,
+   "opt_outs": 58,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-02",
+   "wave_id": "W04",
+   "active_customers_with_offer": 38111,
+   "suppressed_no_consent": 6295,
+   "suppressed_recent_complaint": 539,
+   "resting_cooldown": 9319,
+   "not_worth_contacting": 3532,
+   "contactable_customers": 18426,
+   "capacity": 4775,
+   "contacted": 4297,
+   "holdout": 478,
+   "predicted_upsells": 332.8,
+   "actual_upsells": 322,
+   "success_rate": 0.0749,
+   "holdout_rate": 0.0377,
+   "expected_incremental_upsells": 202.6,
+   "incremental_upsells": 160.2,
+   "incremental_mrr_gbp": 1194.94,
+   "missed_incremental_upsells_est": 264.0,
+   "not_reached": 13651,
+   "opt_outs": 60,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-03",
+   "wave_id": "W05",
+   "active_customers_with_offer": 38087,
+   "suppressed_no_consent": 6364,
+   "suppressed_recent_complaint": 558,
+   "resting_cooldown": 9524,
+   "not_worth_contacting": 3530,
+   "contactable_customers": 18111,
+   "capacity": 4727,
+   "contacted": 4254,
+   "holdout": 473,
+   "predicted_upsells": 269.6,
+   "actual_upsells": 229,
+   "success_rate": 0.0538,
+   "holdout_rate": 0.0338,
+   "expected_incremental_upsells": 157.7,
+   "incremental_upsells": 85.1,
+   "incremental_mrr_gbp": 622.1,
+   "missed_incremental_upsells_est": 256.5,
+   "not_reached": 13384,
+   "opt_outs": 76,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-04",
+   "wave_id": "W06",
+   "active_customers_with_offer": 37981,
+   "suppressed_no_consent": 6431,
+   "suppressed_recent_complaint": 586,
+   "resting_cooldown": 9806,
+   "not_worth_contacting": 3516,
+   "contactable_customers": 17642,
+   "capacity": 4995,
+   "contacted": 4495,
+   "holdout": 500,
+   "predicted_upsells": 254.1,
+   "actual_upsells": 213,
+   "success_rate": 0.0474,
+   "holdout_rate": 0.022,
+   "expected_incremental_upsells": 138.5,
+   "incremental_upsells": 114.1,
+   "incremental_mrr_gbp": 827.16,
+   "missed_incremental_upsells_est": 237.2,
+   "not_reached": 12647,
+   "opt_outs": 73,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-05",
+   "wave_id": "W07",
+   "active_customers_with_offer": 37918,
+   "suppressed_no_consent": 6493,
+   "suppressed_recent_complaint": 603,
+   "resting_cooldown": 10005,
+   "not_worth_contacting": 3523,
+   "contactable_customers": 17294,
+   "capacity": 4281,
+   "contacted": 3853,
+   "holdout": 428,
+   "predicted_upsells": 298.7,
+   "actual_upsells": 260,
+   "success_rate": 0.0675,
+   "holdout_rate": 0.0164,
+   "expected_incremental_upsells": 182.8,
+   "incremental_upsells": 197.0,
+   "incremental_mrr_gbp": 1477.38,
+   "missed_incremental_upsells_est": 246.9,
+   "not_reached": 13013,
+   "opt_outs": 51,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-06",
+   "wave_id": "W08",
+   "active_customers_with_offer": 37827,
+   "suppressed_no_consent": 6527,
+   "suppressed_recent_complaint": 592,
+   "resting_cooldown": 9562,
+   "not_worth_contacting": 3537,
+   "contactable_customers": 17609,
+   "capacity": 5085,
+   "contacted": 4577,
+   "holdout": 508,
+   "predicted_upsells": 283.6,
+   "actual_upsells": 264,
+   "success_rate": 0.0577,
+   "holdout_rate": 0.0315,
+   "expected_incremental_upsells": 163.3,
+   "incremental_upsells": 119.8,
+   "incremental_mrr_gbp": 876.12,
+   "missed_incremental_upsells_est": 234.1,
+   "not_reached": 12524,
+   "opt_outs": 77,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-07",
+   "wave_id": "W09",
+   "active_customers_with_offer": 37712,
+   "suppressed_no_consent": 6602,
+   "suppressed_recent_complaint": 556,
+   "resting_cooldown": 9667,
+   "not_worth_contacting": 3553,
+   "contactable_customers": 17334,
+   "capacity": 5359,
+   "contacted": 4823,
+   "holdout": 536,
+   "predicted_upsells": 267.9,
+   "actual_upsells": 236,
+   "success_rate": 0.0489,
+   "holdout_rate": 0.0187,
+   "expected_incremental_upsells": 146.5,
+   "incremental_upsells": 146.0,
+   "incremental_mrr_gbp": 1072.87,
+   "missed_incremental_upsells_est": 219.9,
+   "not_reached": 11975,
+   "opt_outs": 77,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-08",
+   "wave_id": "W10",
+   "active_customers_with_offer": 37514,
+   "suppressed_no_consent": 6631,
+   "suppressed_recent_complaint": 547,
+   "resting_cooldown": 10602,
+   "not_worth_contacting": 3545,
+   "contactable_customers": 16189,
+   "capacity": 4995,
+   "contacted": 4495,
+   "holdout": 500,
+   "predicted_upsells": 319.8,
+   "actual_upsells": 261,
+   "success_rate": 0.0581,
+   "holdout_rate": 0.034,
+   "expected_incremental_upsells": 192.2,
+   "incremental_upsells": 108.2,
+   "incremental_mrr_gbp": 806.51,
+   "missed_incremental_upsells_est": 200.8,
+   "not_reached": 11194,
+   "opt_outs": 81,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-09",
+   "wave_id": "W11",
+   "active_customers_with_offer": 37350,
+   "suppressed_no_consent": 6690,
+   "suppressed_recent_complaint": 537,
+   "resting_cooldown": 10557,
+   "not_worth_contacting": 3542,
+   "contactable_customers": 16024,
+   "capacity": 4605,
+   "contacted": 4145,
+   "holdout": 460,
+   "predicted_upsells": 256.2,
+   "actual_upsells": 207,
+   "success_rate": 0.0499,
+   "holdout_rate": 0.0261,
+   "expected_incremental_upsells": 148.9,
+   "incremental_upsells": 98.9,
+   "incremental_mrr_gbp": 720.27,
+   "missed_incremental_upsells_est": 206.9,
+   "not_reached": 11419,
+   "opt_outs": 86,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-10",
+   "wave_id": "W12",
+   "active_customers_with_offer": 37146,
+   "suppressed_no_consent": 6737,
+   "suppressed_recent_complaint": 551,
+   "resting_cooldown": 9818,
+   "not_worth_contacting": 3525,
+   "contactable_customers": 16515,
+   "capacity": 5559,
+   "contacted": 5003,
+   "holdout": 556,
+   "predicted_upsells": 277.3,
+   "actual_upsells": 234,
+   "success_rate": 0.0468,
+   "holdout_rate": 0.018,
+   "expected_incremental_upsells": 150.3,
+   "incremental_upsells": 144.0,
+   "incremental_mrr_gbp": 1056.13,
+   "missed_incremental_upsells_est": 195.5,
+   "not_reached": 10956,
+   "opt_outs": 78,
+   "is_synthetic": "yes",
+   "is_assumption": "no"
+  },
+  {
+   "cycle_month": "2026-11",
+   "wave_id": "W13",
+   "active_customers_with_offer": 36981,
+   "suppressed_no_consent": 6779,
+   "suppressed_recent_complaint": 557,
+   "resting_cooldown": 10397,
+   "not_worth_contacting": 3520,
+   "contactable_customers": 15728,
+   "capacity": 4171,
+   "contacted": 3754,
+   "holdout": 417,
+   "predicted_upsells": 275.1,
+   "actual_upsells": 253,
+   "success_rate": 0.0674,
+   "holdout_rate": 0.0312,
+   "expected_incremental_upsells": 167.6,
+   "incremental_upsells": 136.0,
+   "incremental_mrr_gbp": 1035.08,
+   "missed_incremental_upsells_est": 210.6,
+   "not_reached": 11557,
+   "opt_outs": 57,
+   "is_synthetic": "yes",
+   "is_assumption": "yes"
+  }
+ ],
+ "by_offer": {
+  "FTTP_SPEED_UP": {
+   "n_treated": 45822,
+   "n_holdout": 5111,
+   "conv_treated": 2307,
+   "conv_holdout": 106,
+   "incremental": 1357.1,
+   "incremental_mrr": 10856.119999999999
+  },
+  "FWA_DATA_UP": {
+   "n_treated": 10237,
+   "n_holdout": 1120,
+   "conv_treated": 999,
+   "conv_holdout": 59,
+   "incremental": 450.2,
+   "incremental_mrr": 2700.69
+  },
+  "FWA_TO_FTTP": {
+   "n_treated": 2,
+   "n_holdout": 0,
+   "conv_treated": 0,
+   "conv_holdout": 0,
+   "incremental": 0.0,
+   "incremental_mrr": 0.0
+  }
+ },
+ "segments": {
+  "Typical households": {
+   "total": 22974,
+   "send offer": 15946,
+   "suppress: no consent": 3997,
+   "no action: not worth contacting": 2763,
+   "suppress: recent complaints": 268
+  },
+  "Speed-constrained": {
+   "total": 8884,
+   "no action: not worth contacting": 539,
+   "send offer": 6431,
+   "suppress: no consent": 1746,
+   "suppress: recent complaints": 168
+  },
+  "Heavy data users": {
+   "total": 6784,
+   "send offer": 4937,
+   "suppress: no consent": 1331,
+   "no action: not worth contacting": 429,
+   "suppress: recent complaints": 87
+  },
+  "Congested FWA": {
+   "total": 208,
+   "suppress: no consent": 40,
+   "send offer": 136,
+   "suppress: recent complaints": 11,
+   "no action: not worth contacting": 21
+  }
+ },
+ "model": {
+  "roc_auc_treated": 0.5953,
+  "lift_pp_top_half": 4.354,
+  "lift_pp_bottom_half": 2.119
+ }
+};
+
+</script>
+<script>
+(function () {
+  const D = window.UPSELL_DATA;
+  if (!D) { document.getElementById("kpis").textContent = "data.js not found - run generate_synthetic_upsell.py first."; return; }
+
+  const fmt = n => Math.round(n).toLocaleString("en-GB");
+  const pct = (n, d = 1) => (n * 100).toFixed(d) + "%";
+  const gbp = n => "£" + Math.round(n).toLocaleString("en-GB");
+  const monthName = s => { const [y, m] = s.split("-"); return new Date(+y, +m - 1, 1).toLocaleString("en-GB", { month: "short" }) + " " + y.slice(2); };
+  const K = D.kpis;
+  const months = D.monthly;
+  const done = months.filter(m => m.is_assumption === "no");
+
+  document.getElementById("sub").textContent =
+    `${fmt(D.customers)} customers · KPIs cover ${monthName(done[0].cycle_month)} – ${monthName(done[done.length - 1].cycle_month)} (${done.length} monthly waves) · decision snapshot ${D.snapshot_date}`;
+
+  // ---- KPI tiles ----------------------------------------------------------
+  const tiles = [
+    { hero: true, label: "Extra upgrades caused by campaigns", value: fmt(K.incremental_upsells),
+      note: `Above what would have happened anyway, across ${fmt(K.treated)} contacts.` },
+    { label: "Conversion when contacted", value: pct(K.rate_treated),
+      note: `vs <b>${pct(K.rate_holdout)}</b> for similar customers we did not contact.` },
+    { label: "Extra monthly revenue", value: gbp(K.incremental_mrr_gbp),
+      note: `Recurring each month from those upgrades (≈ <b>${gbp(K.incremental_mrr_gbp * 12)}</b> a year).` },
+    { label: "Customers ready for an offer", value: fmt(K.ready_to_contact),
+      note: `of <b>${fmt(K.scored)}</b> eligible customers. The rest are protected or not worth contacting.` },
+  ];
+  document.getElementById("kpis").innerHTML = tiles.map(t =>
+    `<div class="card kpi${t.hero ? " hero" : ""}"><div class="label">${t.label}</div>
+     <div class="value">${t.value}</div><div class="note">${t.note}</div></div>`).join("");
+
+  // ---- Tooltip ------------------------------------------------------------
+  const tip = document.getElementById("tip");
+  function showTip(evt, title, rows) {
+    tip.innerHTML = `<div class="t">${title}</div>` + rows.map(([k, v]) => `<div class="r">${k}<b>${v}</b></div>`).join("");
+    tip.style.display = "block";
+    const x = evt.clientX + 14, y = evt.clientY + 14;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(x, window.innerWidth - w - 8) + "px";
+    tip.style.top = Math.min(y, window.innerHeight - h - 8) + "px";
+  }
+  const hideTip = () => { tip.style.display = "none"; };
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const niceMax = (v, step) => Math.ceil(v / step) * step;
+
+  function frame(container, W, H, pad, yMax, yStep, yFmt) {
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+    container.appendChild(svg);
+    const ih = H - pad.t - pad.b;
+    const y = v => pad.t + ih - (v / yMax) * ih;
+    for (let v = 0; v <= yMax + 1e-9; v += yStep) {
+      el("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }, svg);
+      el("text", { x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = yFmt(v);
+    }
+    return { svg, y };
+  }
+
+  // ---- Line chart: conversion rates ----------------------------------------
+  (function () {
+    const box = document.getElementById("rateChart");
+    const W = 560, H = 270, pad = { t: 12, r: 58, b: 30, l: 44 };
+    const yMax = niceMax(Math.max(...months.map(m => m.success_rate)) * 100, 2) / 100;
+    const { svg, y } = frame(box, W, H, pad, yMax, 0.02, v => Math.round(v * 100) + "%");
+    svg.setAttribute("aria-label", "Monthly conversion rate for contacted and holdout customers");
+    const iw = W - pad.l - pad.r, step = iw / (months.length - 1);
+    const x = i => pad.l + i * step;
+    months.forEach((m, i) => {
+      if (m.is_assumption === "yes") el("rect", { x: x(i) - step / 2, y: pad.t, width: step / 2 + 6, height: H - pad.t - pad.b, fill: "var(--assume)" }, svg);
+      if (i % 2 === 0 || i === months.length - 1)
+        el("text", { x: x(i), y: H - 10, "text-anchor": "middle" }, svg).textContent = monthName(m.cycle_month);
+    });
+    const series = [
+      { key: "success_rate", color: "var(--series-1)", name: "Contacted" },
+      { key: "holdout_rate", color: "var(--series-2)", name: "Not contacted" },
+    ];
+    series.forEach(s => {
+      el("path", { d: months.map((m, i) => (i ? "L" : "M") + x(i) + "," + y(m[s.key])).join(""),
+        fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      const last = months[months.length - 1];
+      el("circle", { cx: x(months.length - 1), cy: y(last[s.key]), r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+      el("text", { x: x(months.length - 1) + 9, y: y(last[s.key]) + 4, class: "lbl" }, svg).textContent = pct(last[s.key]);
+    });
+    const cross = el("line", { y1: pad.t, y2: H - pad.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, svg);
+    const dots = series.map(s => el("circle", { r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }, svg));
+    const hit = el("rect", { x: pad.l - step / 2, y: pad.t, width: iw + step, height: H - pad.t - pad.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", evt => {
+      const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const i = Math.max(0, Math.min(months.length - 1, Math.round((p.x - pad.l) / step)));
+      const m = months[i];
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+      series.forEach((s, k) => { dots[k].setAttribute("cx", x(i)); dots[k].setAttribute("cy", y(m[s.key])); dots[k].setAttribute("visibility", "visible"); });
+      showTip(evt, monthName(m.cycle_month) + (m.is_assumption === "yes" ? " (assumed)" : ""), [
+        ["Contacted", pct(m.success_rate)], ["Not contacted", pct(m.holdout_rate)],
+        ["Customers contacted", fmt(m.contacted)], ["Upgrades", fmt(m.actual_upsells)]]);
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); hideTip(); });
+  })();
+
+  // ---- Column chart: incremental upgrades ----------------------------------
+  (function () {
+    const box = document.getElementById("incrChart");
+    const W = 560, H = 270, pad = { t: 22, r: 12, b: 30, l: 44 };
+    const yMax = niceMax(Math.max(...months.map(m => m.incremental_upsells)), 50);
+    const { svg, y } = frame(box, W, H, pad, yMax, 50, v => fmt(v));
+    svg.setAttribute("aria-label", "Extra upgrades caused by the campaign per month");
+    const iw = W - pad.l - pad.r, band = iw / months.length, bw = Math.min(24, band * 0.6);
+    const peak = months.reduce((a, b, i) => (b.incremental_upsells > months[a].incremental_upsells ? i : a), 0);
+    months.forEach((m, i) => {
+      const cx = pad.l + band * i + band / 2;
+      if (m.is_assumption === "yes") el("rect", { x: pad.l + band * i, y: pad.t, width: band, height: H - pad.t - pad.b, fill: "var(--assume)" }, svg);
+      const v = Math.max(0, m.incremental_upsells), top = y(v), base = y(0), h = base - top, r = Math.min(4, h);
+      el("path", { d: `M${cx - bw / 2},${base} V${top + r} Q${cx - bw / 2},${top} ${cx - bw / 2 + r},${top} H${cx + bw / 2 - r} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + r} V${base} Z`,
+        fill: "var(--series-1)" }, svg);
+      if (i === peak || i === months.length - 1)
+        el("text", { x: cx, y: top - 6, "text-anchor": "middle", class: "lbl" }, svg).textContent = fmt(v);
+      if (i % 2 === 0 || i === months.length - 1)
+        el("text", { x: cx, y: H - 10, "text-anchor": "middle" }, svg).textContent = monthName(m.cycle_month);
+      const hit = el("rect", { x: pad.l + band * i, y: pad.t, width: band, height: H - pad.t - pad.b, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", evt => showTip(evt, monthName(m.cycle_month) + (m.is_assumption === "yes" ? " (assumed)" : ""), [
+        ["Extra upgrades", fmt(m.incremental_upsells)], ["Model expected", fmt(m.expected_incremental_upsells)],
+        ["Extra MRR", gbp(m.incremental_mrr_gbp)], ["Contactable, not reached", fmt(m.not_reached)]]));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+  })();
+
+  // ---- Segmented bar: decisions --------------------------------------------
+  (function () {
+    const order = [
+      ["send offer", "Send offer", "var(--series-1)", false],
+      ["suppress: no consent", "Protected: no marketing consent", "var(--series-2)", false],
+      ["no action: not worth contacting", "Not worth contacting", "var(--series-3)", false],
+      ["suppress: recent complaints", "Protected: recent complaint", "var(--series-4)", true],
+    ];
+    const total = Object.values(D.actions).reduce((a, b) => a + b, 0);
+    document.getElementById("decCaption").textContent =
+      `${fmt(total)} active customers on a plan that can be upgraded, as of ${D.snapshot_date}. Customers are protected when they have no consent or a recent complaint, or when the model expects the contact to lose money.`;
+    const bar = document.getElementById("segbar");
+    bar.setAttribute("aria-label", order.map(([k, n]) => `${n}: ${fmt(D.actions[k] || 0)}`).join(", "));
+    order.forEach(([k, name, color, darkInk]) => {
+      const v = D.actions[k] || 0; if (!v) return;
+      const share = v / total;
+      const d = document.createElement("div");
+      d.style.flex = `${share} 1 0`; d.style.background = color;
+      if (darkInk) d.className = "dark-ink";
+      d.tabIndex = 0;
+      const label = pct(share, 0);
+      d.dataset.label = label;
+      d.addEventListener("mousemove", evt => showTip(evt, name, [["Customers", fmt(v)], ["Share", pct(share)]]));
+      d.addEventListener("mouseleave", hideTip);
+      d.addEventListener("focus", () => { const r = d.getBoundingClientRect(); showTip({ clientX: r.left, clientY: r.bottom }, name, [["Customers", fmt(v)], ["Share", pct(share)]]); });
+      d.addEventListener("blur", hideTip);
+      bar.appendChild(d);
+    });
+    // Print the share inside a block only when it fits.
+    requestAnimationFrame(() => bar.querySelectorAll("div").forEach(d => { if (d.clientWidth > 44) d.textContent = d.dataset.label; }));
+    document.getElementById("segLegend").innerHTML = order.map(([k, name, color]) =>
+      `<span><i class="key-dot" style="background:${color}"></i>${name} · ${fmt(D.actions[k] || 0)}</span>`).join("");
+  })();
+
+  // ---- Offer table ---------------------------------------------------------
+  (function () {
+    const names = { FTTP_SPEED_UP: "FTTP speed-tier upgrade", FWA_DATA_UP: "FWA data/speed upgrade", FWA_TO_FTTP: "FWA to FTTP migration" };
+    const rows = Object.entries(D.by_offer).map(([k, o]) => {
+      const rt = o.conv_treated / o.n_treated;
+      // Too few contacts or no holdout: a rate or lift would be meaningless.
+      if (!o.n_holdout || o.n_treated < 100)
+        return `<tr class="assume"><td>${names[k] || k}</td><td>${fmt(o.n_treated)}</td><td>${fmt(o.n_holdout)}</td><td colspan="5" style="text-align:left">Too few contacts to measure</td></tr>`;
+      const rh = o.conv_holdout / o.n_holdout;
+      return `<tr><td>${names[k] || k}</td><td>${fmt(o.n_treated)}</td><td>${fmt(o.n_holdout)}</td><td>${pct(rt)}</td><td>${pct(rh)}</td>
+        <td>${((rt - rh) * 100).toFixed(1)} pts</td><td>${fmt(o.incremental)}</td><td>${gbp(o.incremental_mrr)}</td></tr>`;
+    }).join("");
+    document.getElementById("offerTable").innerHTML =
+      `<thead><tr><th>Offer</th><th>Contacted</th><th>Holdout</th><th>Contacted conv.</th><th>Holdout conv.</th><th>Lift</th><th>Extra upgrades</th><th>Extra MRR / month</th></tr></thead><tbody>${rows}</tbody>`;
+  })();
+
+  // ---- Monthly table -------------------------------------------------------
+  document.getElementById("monthTable").innerHTML =
+    `<thead><tr><th>Month</th><th>Contactable</th><th>Contacted</th><th>Holdout</th><th>Predicted</th><th>Actual</th><th>Contacted conv.</th><th>Holdout conv.</th><th>Extra upgrades</th><th>Extra MRR</th><th>Opt-outs</th></tr></thead><tbody>` +
+    months.map(m => `<tr class="${m.is_assumption === "yes" ? "assume" : ""}"><td>${monthName(m.cycle_month)}${m.is_assumption === "yes" ? " (assumed)" : ""}</td>
+      <td>${fmt(m.contactable_customers)}</td><td>${fmt(m.contacted)}</td><td>${fmt(m.holdout)}</td><td>${fmt(m.predicted_upsells)}</td>
+      <td>${fmt(m.actual_upsells)}</td><td>${pct(m.success_rate)}</td><td>${pct(m.holdout_rate)}</td><td>${fmt(m.incremental_upsells)}</td>
+      <td>${gbp(m.incremental_mrr_gbp)}</td><td>${fmt(m.opt_outs)}</td></tr>`).join("") + "</tbody>";
+
+  // ---- Notes ---------------------------------------------------------------
+  const auc = D.model.roc_auc_treated, top = D.model.lift_pp_top_half, bottom = D.model.lift_pp_bottom_half;
+  document.getElementById("notes").innerHTML = [
+    `<b>Extra upgrades</b> compare contacted customers with a random holdout from the same list, so they count only upgrades the campaign caused.`,
+    `<b>Predicted</b> is the model's forecast. It runs above actual in most months because the model is imperfect.`,
+    `<b>Model quality is modest</b>: propensity AUC ${auc.toFixed(2)} (0.5 = random). Customers the uplift model ranked in the top half showed ${top.toFixed(1)} pts lift vs ${bottom.toFixed(1)} pts for the bottom half.`,
+    `<b>Protection rules</b> are applied every month: no contact without consent or after an opt-out, none within 90 days of a complaint (a CSAT 1 care case), none within 3 months of a previous contact or 6 months of an upgrade.`,
+    `<b>FWA to FTTP migration</b> is almost never worth offering: its £150 one-off cost usually outweighs the expected gain. It was sent ${fmt((D.by_offer.FWA_TO_FTTP || {}).n_treated || 0)} times in the whole year.`,
+  ].map(s => `<li>${s}</li>`).join("");
+})();
+</script>
+</body>
+</html>

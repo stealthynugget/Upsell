@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monthly Upsell Cycle (synthetic)</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff;
+    --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+    --assume: rgba(11,11,11,0.05); --chip-on: #191919; --chip-on-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+      --assume: rgba(255,255,255,0.06); --chip-on: #efefef; --chip-on-text: #191919;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    min-height: 100vh; background: var(--page); color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 28px clamp(16px, 4vw, 48px) 48px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+  .intro { color: var(--text-secondary); font-style: italic; margin: 0; font-size: 13px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+  .filter .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: transparent; color: var(--text-primary);
+  }
+  .chip[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-text); border-color: var(--chip-on); }
+  .chip.all { font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .kpi .label { color: var(--text-secondary); font-size: 12.5px; }
+  .kpi .value { font-size: 28px; font-weight: 600; margin: 4px 0 2px; line-height: 1.15; }
+  .kpi .delta { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .kpi .period { color: var(--text-secondary); font-size: 11.5px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 760px) { .top, .grid2 { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key-line { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+  .key-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .key-assume { width: 12px; height: 12px; border-radius: 2px; background: var(--assume); border: 1px solid var(--border); display: inline-block; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font: 11.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  svg .lbl { fill: var(--text-primary); font-weight: 600; }
+  .empty { color: var(--text-secondary); padding: 40px 0; text-align: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.assume td { color: var(--text-secondary); }
+  .scroll { overflow-x: auto; }
+  .insights h2 { font-size: 18px; margin-bottom: 4px; }
+  .insights .sel { color: var(--text-secondary); font-style: italic; font-size: 13px; margin: 0 0 8px; }
+  .insights ul { margin: 0; padding-left: 20px; }
+  .insights li { margin: 5px 0; }
+  .insights b { font-weight: 600; }
+  .tip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); min-width: 170px;
+  }
+  .tip .t { font-weight: 600; margin-bottom: 4px; }
+  .tip .r { display: flex; justify-content: space-between; gap: 14px; color: var(--text-secondary); }
+  .tip .r b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .footnote { color: var(--text-secondary); font-size: 12.5px; }
+  .footnote ul { margin: 6px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Monthly Upsell Cycle</h1>
+      <p class="intro">Select one or more sales cycles. All months are synthetic data from the upsell simulation; November 2026 is an assumed cycle.
+        Active = live customers, Inactive = dormant customers (never contacted by policy).</p>
+    </div>
+    <div class="card filter">
+      <h2>Sales cycle (month)</h2>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Actual upsells by month</h2>
+      <div class="legend">
+        <span><i class="key-dot" style="background:var(--series-1)"></i>Active</span>
+        <span><i class="key-dot" style="background:var(--series-2)"></i>Inactive</span>
+        <span><i class="key-assume"></i>Assumed cycle</span>
+      </div>
+      <div id="cActual"></div>
+    </section>
+    <section class="card">
+      <h2>Success rate by month (%)</h2>
+      <div class="legend"><span><i class="key-assume"></i>Assumed cycle</span></div>
+      <div id="cRate"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Missed opportunity rate by month (%)</h2>
+      <div class="legend">
+        <span><i class="key-line" style="background:var(--series-1)"></i>Active</span>
+        <span><i class="key-line" style="background:var(--series-2)"></i>Inactive (no predicted customers)</span>
+      </div>
+      <div id="cMissed"></div>
+    </section>
+    <section class="card">
+      <h2>Customer outcomes by month</h2>
+      <div class="scroll"><table id="pivot"></table></div>
+    </section>
+  </div>
+
+  <section class="card insights" id="insights"></section>
+
+  <section class="card">
+    <h2>Predicted vs expected vs actual upsells by month</h2>
+    <div class="legend">
+      <span><i class="key-line" style="background:var(--series-1)"></i>Predicted</span>
+      <span><i class="key-line" style="background:var(--series-2)"></i>Expected conversions</span>
+      <span><i class="key-line" style="background:var(--series-3)"></i>Actual upsells</span>
+      <span><i class="key-assume"></i>Assumed cycle</span>
+    </div>
+    <div id="cPva"></div>
+  </section>
+
+  <section class="card footnote">
+    <b>Definitions used on this page</b>
+    <ul id="defs"></ul>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.CYCLE_DATA;
+  if (!D) { document.getElementById("kpis").textContent = "data.js not found - run build_data.py first."; return; }
+  const ALL = D.months;
+  const selected = new Set(ALL.map(m => m.month));
+
+  const fmt = n => Math.round(n).toLocaleString("en-GB");
+  const pct1 = n => (n == null || !isFinite(n)) ? "–" : n.toFixed(1);
+  const monthName = s => { const [y, m] = s.split("-"); return new Date(+y, +m - 1, 1).toLocaleString("en-GB", { month: "short" }) + " " + y.slice(2); };
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+  // ---- Measures (same names as the Databricks metric view) -----------------
+  function measures(rows, statusFilter) {
+    const s = { base: 0, contacted: 0, predicted: 0, expected: 0, converted: 0, predNotConv: 0, calls: 0 };
+    rows.forEach(m => {
+      Object.entries(m.status).forEach(([st, v]) => {
+        if (statusFilter && st !== statusFilter) return;
+        s.base += v.base; s.contacted += v.contacted; s.predicted += v.predicted;
+        s.expected += v.expected; s.converted += v.converted;
+        s.predNotConv += v.outcomes["Predicted, not converted"];
+      });
+      if (!statusFilter || statusFilter === "Active") s.calls += m.offers_sent;
+    });
+    const per = (a, b) => b ? 100 * a / b : null;
+    return {
+      total_customers: s.base, customers_contacted: s.contacted, calls_made: s.calls,
+      calling_coverage_pct: per(s.contacted, s.base),
+      predicted_upsells: s.predicted, expected_conversions: s.expected, actual_conversions: s.converted,
+      not_converted: s.predNotConv,
+      success_rate_pct: per(s.converted, s.contacted),
+      expected_rate_pct: per(s.expected, s.contacted),
+      performance_gap_pp: s.contacted ? 100 * (s.converted - s.expected) / s.contacted : null,
+      target_attainment_pct: per(s.converted, s.expected),
+      missed_opportunity_pct: per(s.predNotConv, s.predicted),
+    };
+  }
+
+  // ---- Tooltip -------------------------------------------------------------
+  const tip = document.getElementById("tip");
+  function showTip(evt, title, rows) {
+    tip.innerHTML = `<div class="t">${title}</div>` + rows.map(([k, v]) => `<div class="r">${k}<b>${v}</b></div>`).join("");
+    tip.style.display = "block";
+    tip.style.left = Math.min(evt.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = Math.min(evt.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+  }
+  const hideTip = () => { tip.style.display = "none"; };
+
+  function niceScale(max) {
+    if (max <= 0) return { max: 1, step: 0.25 };
+    const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw);
+    return { max: Math.ceil(max / step) * step, step };
+  }
+
+  function axes(svg, W, H, pad, scale, yFmt, rows, xOf, band) {
+    const ih = H - pad.t - pad.b;
+    const y = v => pad.t + ih - (v / scale.max) * ih;
+    for (let v = 0; v <= scale.max + 1e-9; v += scale.step) {
+      el("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }, svg);
+      el("text", { x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = yFmt(v);
+    }
+    const every = rows.length > 8 ? 2 : 1;
+    rows.forEach((m, i) => {
+      if (m.is_assumption) el("rect", { x: xOf(i) - band / 2, y: pad.t, width: band, height: ih, fill: "var(--assume)" }, svg);
+      if (i % every === 0 || i === rows.length - 1)
+        el("text", { x: xOf(i), y: H - 10, "text-anchor": "middle" }, svg).textContent = monthName(m.month);
+    });
+    return y;
+  }
+
+  // Line chart: series = [{name, color, get(m) -> number|null}]
+  function lineChart(box, rows, series, yFmt, tipRows, W = 560, H = 260) {
+    box.innerHTML = "";
+    if (!rows.length) { box.innerHTML = '<div class="empty">No months selected</div>'; return; }
+    const pad = { t: 14, r: 52, b: 30, l: 48 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, box);
+    const vals = rows.flatMap(m => series.map(s => s.get(m))).filter(v => v != null);
+    const scale = niceScale(Math.max(...vals, 0));
+    const iw = W - pad.l - pad.r, step = rows.length > 1 ? iw / (rows.length - 1) : 0;
+    const xOf = i => rows.length > 1 ? pad.l + i * step : pad.l + iw / 2;
+    const band = rows.length > 1 ? step : 40;
+    const y = axes(svg, W, H, pad, scale, yFmt, rows, xOf, band);
+    series.forEach(s => {
+      const pts = rows.map((m, i) => [xOf(i), s.get(m)]).filter(p => p[1] != null);
+      if (!pts.length) return;
+      if (pts.length > 1)
+        el("path", { d: pts.map((p, k) => (k ? "L" : "M") + p[0] + "," + y(p[1])).join(""), fill: "none", stroke: s.color,
+          "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      const last = pts[pts.length - 1];
+      el("circle", { cx: last[0], cy: y(last[1]), r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+      if (series.length <= 3 && s.label !== false)
+        s._end = { x: last[0], y: y(last[1]), v: last[1] };
+    });
+    // End labels only where they don't collide; colliding ones are left to the legend and tooltip.
+    const ends = series.filter(s => s._end).map(s => s._end).sort((a, b) => a.y - b.y);
+    ends.forEach((e, k) => {
+      const clash = (k > 0 && e.y - ends[k - 1].y < 13) || (k < ends.length - 1 && ends[k + 1].y - e.y < 13);
+      if (!clash) el("text", { x: e.x + 9, y: e.y + 4, class: "lbl" }, svg).textContent = yFmt(e.v, true);
+    });
+    series.forEach(s => delete s._end);
+
+    const cross = el("line", { y1: pad.t, y2: H - pad.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, svg);
+    const dots = series.map(s => el("circle", { r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }, svg));
+    const hit = el("rect", { x: pad.l - band / 2, y: pad.t, width: iw + band, height: H - pad.t - pad.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", evt => {
+      const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const i = rows.length > 1 ? Math.max(0, Math.min(rows.length - 1, Math.round((p.x - pad.l) / step))) : 0;
+      const m = rows[i];
+      cross.setAttribute("x1", xOf(i)); cross.setAttribute("x2", xOf(i)); cross.setAttribute("visibility", "visible");
+      series.forEach((s, k) => { const v = s.get(m); if (v == null) { dots[k].setAttribute("visibility", "hidden"); return; }
+        dots[k].setAttribute("cx", xOf(i)); dots[k].setAttribute("cy", y(v)); dots[k].setAttribute("visibility", "visible"); });
+      showTip(evt, monthName(m.month) + (m.is_assumption ? " (assumed)" : ""), tipRows(m));
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); hideTip(); });
+  }
+
+  // Stacked columns: parts = [{name, color, get(m)}]
+  function stackedColumns(box, rows, parts) {
+    box.innerHTML = "";
+    if (!rows.length) { box.innerHTML = '<div class="empty">No months selected</div>'; return; }
+    const W = 560, H = 260, pad = { t: 22, r: 12, b: 30, l: 48 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, box);
+    const totals = rows.map(m => parts.reduce((a, p) => a + p.get(m), 0));
+    const scale = niceScale(Math.max(...totals));
+    const iw = W - pad.l - pad.r, band = iw / rows.length, bw = Math.min(24, band * 0.6);
+    const xOf = i => pad.l + band * i + band / 2;
+    const y = axes(svg, W, H, pad, scale, v => fmt(v), rows, xOf, band);
+    const peak = totals.indexOf(Math.max(...totals));
+    rows.forEach((m, i) => {
+      let acc = 0;
+      const visible = parts.map(p => ({ p, v: p.get(m) })).filter(x => x.v > 0);
+      visible.forEach((x, k) => {
+        const y0 = y(acc), y1 = y(acc + x.v);
+        const isTop = k === visible.length - 1;
+        const gap = k > 0 ? 2 : 0;
+        const top = y1, bottom = y0 - gap, r = isTop ? Math.min(4, bottom - top) : 0, cx = xOf(i);
+        el("path", { d: `M${cx - bw / 2},${bottom} V${top + r} Q${cx - bw / 2},${top} ${cx - bw / 2 + r},${top} H${cx + bw / 2 - r} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + r} V${bottom} Z`,
+          fill: x.p.color }, svg);
+        acc += x.v;
+      });
+      if (i === peak || i === rows.length - 1)
+        el("text", { x: xOf(i), y: y(totals[i]) - 6, "text-anchor": "middle", class: "lbl" }, svg).textContent = fmt(totals[i]);
+      const hit = el("rect", { x: pad.l + band * i, y: pad.t, width: band, height: H - pad.t - pad.b, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", evt => showTip(evt, monthName(m.month) + (m.is_assumption ? " (assumed)" : ""),
+        parts.map(p => [p.name, fmt(p.get(m))]).concat([["Total", fmt(totals[i])]])));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  // ---- Filter chips ----------------------------------------------------------
+  const chips = document.getElementById("chips");
+  const allBtn = document.createElement("button");
+  allBtn.className = "chip all"; allBtn.textContent = "All";
+  chips.appendChild(allBtn);
+  const monthBtns = ALL.map(m => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = monthName(m.month) + (m.is_assumption ? "*" : "");
+    b.addEventListener("click", () => {
+      if (selected.size === ALL.length) { selected.clear(); selected.add(m.month); }   // first click narrows to one month
+      else if (selected.has(m.month)) { selected.delete(m.month); if (!selected.size) ALL.forEach(x => selected.add(x.month)); }
+      else selected.add(m.month);
+      render();
+    });
+    chips.appendChild(b); return b;
+  });
+  allBtn.addEventListener("click", () => { ALL.forEach(x => selected.add(x.month)); render(); });
+
+  // ---- Render ----------------------------------------------------------------
+  function render() {
+    const rows = ALL.filter(m => selected.has(m.month));
+    allBtn.setAttribute("aria-pressed", selected.size === ALL.length);
+    monthBtns.forEach((b, i) => b.setAttribute("aria-pressed", selected.size !== ALL.length && selected.has(ALL[i].month)));
+
+    // KPI counters: latest selected month, compared with the month before it.
+    const latest = rows[rows.length - 1];
+    const prevIdx = ALL.indexOf(latest) - 1;
+    const prev = prevIdx >= 0 ? ALL[prevIdx] : null;
+    const cur = measures([latest]), before = prev ? measures([prev]) : null;
+    const tiles = [
+      ["Customer base", "total_customers", v => fmt(v)],
+      ["Offers sent", "calls_made", v => fmt(v)],
+      ["Contact coverage (%)", "calling_coverage_pct", v => pct1(v)],
+      ["Predicted upsells", "predicted_upsells", v => fmt(v)],
+      ["Actual upsells", "actual_conversions", v => fmt(v)],
+      ["Success rate (%)", "success_rate_pct", v => pct1(v)],
+    ];
+    document.getElementById("kpis").innerHTML = tiles.map(([label, key, f]) => {
+      let delta = "";
+      if (before && before[key]) {
+        const ch = 100 * (cur[key] - before[key]) / before[key];
+        delta = `${ch >= 0 ? "▲" : "▼"} ${Math.abs(ch).toFixed(1)}% vs ${monthName(prev.month)}`;
+      }
+      return `<div class="card kpi"><div class="label">${label}</div><div class="value">${f(cur[key])}</div>
+        <div class="delta">${delta || "&nbsp;"}</div><div class="period">${monthName(latest.month)}${latest.is_assumption ? " (assumed)" : ""}</div></div>`;
+    }).join("");
+
+    stackedColumns(document.getElementById("cActual"), rows, [
+      { name: "Active", color: "var(--series-1)", get: m => m.status.Active.converted },
+      { name: "Inactive", color: "var(--series-2)", get: m => m.status.Inactive.converted },
+    ]);
+
+    lineChart(document.getElementById("cRate"), rows,
+      [{ name: "Success rate", color: "var(--series-1)", get: m => measures([m]).success_rate_pct }],
+      (v, end) => v.toFixed(end ? 1 : 0),
+      m => { const x = measures([m]); return [["Success rate", pct1(x.success_rate_pct) + "%"], ["Actual upsells", fmt(x.actual_conversions)], ["Contacted", fmt(x.customers_contacted)]]; });
+
+    lineChart(document.getElementById("cMissed"), rows, [
+      { name: "Active", color: "var(--series-1)", get: m => measures([m], "Active").missed_opportunity_pct },
+      { name: "Inactive", color: "var(--series-2)", get: m => measures([m], "Inactive").missed_opportunity_pct },
+    ], (v, end) => v.toFixed(end ? 1 : 0),
+      m => { const a = measures([m], "Active"); return [["Active", pct1(a.missed_opportunity_pct) + "%"], ["Inactive", "no predicted customers"],
+        ["Predicted, not converted", fmt(a.not_converted)], ["Predicted", fmt(a.predicted_upsells)]]; });
+
+    // Pivot: month x outcome (customer counts, both statuses).
+    const outcomes = ["Converted", "Predicted, not converted", "Not predicted, not converted", "Not contacted"];
+    document.getElementById("pivot").innerHTML =
+      `<thead><tr><th>Month</th><th>Converted</th><th>Predicted,<br>not converted</th><th>Not predicted,<br>not converted</th><th>Not<br>contacted</th></tr></thead><tbody>` +
+      rows.map(m => `<tr class="${m.is_assumption ? "assume" : ""}"><td>${monthName(m.month)}${m.is_assumption ? "*" : ""}</td>` +
+        outcomes.map(o => `<td>${fmt(m.status.Active.outcomes[o] + m.status.Inactive.outcomes[o])}</td>`).join("") + "</tr>").join("") + "</tbody>";
+
+    // Insights for the selection.
+    const t = measures(rows);
+    const sel = selected.size === ALL.length ? "All" : rows.map(m => monthName(m.month)).join(", ");
+    document.getElementById("insights").innerHTML = `<h2>Insights for the selected cycles</h2>
+      <p class="sel">Months: ${sel} | Status: All</p>
+      <ul>
+        <li><b>Reach:</b> ${fmt(t.calls_made)} offers sent to ${fmt(t.customers_contacted)} of ${fmt(t.total_customers)} customer-months (${pct1(t.calling_coverage_pct)}% coverage).</li>
+        <li><b>Predicted vs actual:</b> ${fmt(t.predicted_upsells)} customers predicted likely to upgrade, ${fmt(t.expected_conversions)} conversions expected, ${fmt(t.actual_conversions)} actual.</li>
+        <li><b>Success rate:</b> ${pct1(t.success_rate_pct)}% vs ${pct1(t.expected_rate_pct)}% expected, a gap of ${t.performance_gap_pp >= 0 ? "+" : ""}${pct1(t.performance_gap_pp)} pp (${pct1(t.target_attainment_pct)}% of expected).</li>
+        <li><b>Missed opportunity:</b> ${fmt(t.not_converted)} predicted customers did not convert (${pct1(t.missed_opportunity_pct)}%).</li>
+      </ul>`;
+
+    lineChart(document.getElementById("cPva"), rows, [
+      { name: "Predicted", color: "var(--series-1)", get: m => measures([m]).predicted_upsells },
+      { name: "Expected conversions", color: "var(--series-2)", get: m => measures([m]).expected_conversions },
+      { name: "Actual upsells", color: "var(--series-3)", get: m => measures([m]).actual_conversions },
+    ], v => fmt(v), m => { const x = measures([m]);
+      return [["Predicted", fmt(x.predicted_upsells)], ["Expected conversions", fmt(x.expected_conversions)], ["Actual upsells", fmt(x.actual_conversions)]]; },
+      1160, 300);
+  }
+
+  document.getElementById("defs").innerHTML = [
+    `<b>Customer base</b>: customers with an active service in the month (Active = live, Inactive = dormant).`,
+    `<b>Offers sent</b> replaces "Calls made": the synthetic campaigns use email, SMS and post, one offer per contacted customer. The 10% holdout counts as not contacted.`,
+    `<b>Predicted</b>: a contacted customer whose model propensity at send time was at least ${Math.round(D.predicted_threshold * 100)}% (the "High" band).`,
+    `<b>Expected conversions</b>: the sum of model propensities for contacted customers.`,
+    `<b>Success rate</b>: converted ÷ contacted. (The Databricks page divides by "predicted" because its hard-coded data only lets predicted customers convert.)`,
+    `<b>Missed opportunity</b>: predicted customers who did not convert ÷ predicted customers.`,
+    `<b>KPI tiles</b> show the latest selected month and the change from the month before, as the Databricks counters do.`,
+  ].map(s => `<li>${s}</li>`).join("");
+
+  render();
+})();
+</script>
+</body>
+</html>
